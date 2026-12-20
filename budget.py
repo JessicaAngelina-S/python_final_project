@@ -100,12 +100,66 @@ def calculate_spending(month, category = "Overall"):
     df =load_transactions()
     df["Date"] = pd.to_datetime(df["Date"])
     df =df[df["Date"].dt.strftime("%Y-%m") == month]
-    df= df[df["Type"]== "Expense"]
+    df= df[df["Type"].str.strip().str.lower()== "expense"]
 
     if category!= "Overall": 
         df= df[df["Category"]== category]
 
-'''if __name__ == "__main__":
-    print(get_budget("2026-01"))
-    print(get_budget("2026-12", "Food"))
-    print(get_budget("2026-12", "Chicken"))'''
+    return float (df["Amount"].sum())
+
+def calculate_remaining(month, category = "Overall"):
+    budget = get_budget(month, category)
+
+    if budget is None:
+        return None
+    spending = calculate_spending(month, category)
+
+    remaining=  budget - spending
+    return remaining
+
+
+def calculate_usage(month, category= "Overall"):
+    budget = get_budget(month, category)
+    if budget is None or budget <=0:
+        return None
+
+    spending = calculate_spending(month, category)
+
+    usage = spending/budget *100
+    return round(usage, 2)
+
+def budget_warning(usage):
+    if usage is None:
+        return "No budget set"
+
+    if usage> 100:
+        return "Over budget"
+    elif usage == 100:
+        return "Budget reached"
+
+    elif usage >=80:
+        return "Warning"
+    else:
+        return "Safe"
+
+
+
+if __name__ == "__main__":
+    print("hehe")
+
+    month = "2026-12"
+    category = "Food"
+
+    print("Budget:", get_budget(month, category))
+    print("Spending:", calculate_spending(month, category))
+    print("Remaining:", calculate_remaining(month, category))
+
+    usage = calculate_usage(month, category)
+
+    print("Usage:", usage)
+    print("Status:", budget_warning(usage))
+
+    print(budget_warning(50))
+    print(budget_warning(80))
+    print(budget_warning(100))
+    print(budget_warning(120))

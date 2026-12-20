@@ -6,7 +6,9 @@ from tkinter import messagebox
 import budget
 import validators
 import tkinter as tk
+import analysis
 from tkinter import ttk, messagebox
+from tkinter import filedialog
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
@@ -1236,7 +1238,216 @@ transaction_table_frame.pack(
 
 refresh_transactions()
 
+def build_reports(page):
+    bg = "#F1F3F6"
+    tk.Label(
+        page,
+        text="分析與報表",
+        bg=bg,
+        fg="#243247",
+        font=("Microsoft JhengHei", 20, "bold")
+    ).pack(anchor="w", padx=24, pady=14)
 
+    controls = tk.Frame(page, bg=bg)
+    controls.pack(fill="x", padx=24)
+
+    def selector(title, values, width):
+        tk.Label(
+            controls,
+            text=title,
+            bg=bg
+        ).pack(side="left")
+        box = ttk.Combobox(
+            controls,
+            values=values,
+            state="readonly",
+            width=width
+        )
+        box.current(0)  # Memilih pilihan pertama sebagai default.
+
+        box.pack(side="left", padx=(4, 12))
+
+        return box
+    year_box = selector("年份", ["全部"], 7)
+    month_box = selector("月份", ["全部"] + list(range(1, 13)), 5)
+    chart_box = selector(
+        "圖表",
+        ["支出類別", "收支比較", "支出趨勢"],
+        10
+    )
+
+    stats = tk.Frame(page, bg=bg)
+
+    stats.pack(fill="x", padx=20, pady=(16, 6))
+
+    cards = {}
+
+
+    for key, title, color in [
+        ("Total Income", "總收入", "#E8F1FA"),
+        ("Total Expense", "總支出", "#FCEBE9"),
+        ("Balance", "收支結餘", "#E9F3EC")
+    ]:
+
+        card = tk.Frame(stats, bg=color)
+
+        card.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=4
+        )
+
+        tk.Label(
+            card,
+            text=title,
+            bg=color
+        ).pack(pady=(8, 0))
+
+        cards[key] = tk.Label(
+            card,
+            bg=color,
+            fg="#243247",
+            font=("Arial", 16, "bold")
+        )
+
+        cards[key].pack(pady=(2, 8))
+
+    details = tk.Label(
+        page,
+        bg=bg,
+        fg="#394D66"
+    )
+    details.pack(pady=6)
+    plot = tk.Frame(page, bg="white")
+
+    plot.pack(
+        fill="both",
+        expand=True,
+        padx=24,
+        pady=(4, 18)
+    )
+    def period():
+        year = None if year_box.get() == "全部" else int(year_box.get())
+        month = None if month_box.get() == "全部" else int(month_box.get())
+        return year, month
+
+        
+    def refresh(event=None):
+        for child in plot.winfo_children():
+            child.destroy()
+
+        for card in cards.values():
+            card.config(text="—")
+
+        details.config(text="")
+
+        export_button.config(state="disabled")
+
+        try: 
+            years = sorted(
+            analysis.prepare_data()["Year"].dropna().astype(int).unique(),
+            reverse=True
+            )
+
+            options = ["全部"] + [str(y) for y in years]
+            year_box.config(values=options)
+
+            if year_box.get() not in options:
+                year_box.current(0)
+            year, month = period()
+            result = analysis.get_summary(year, month)
+
+            for key, card in cards.items():
+
+                card.config(
+                    text=f"NT$ {result[key]:,.2f}"
+                )
+
+            details.config(
+                text=(
+                    f"交易筆數 {result['Transaction Count']}     "
+                    f"平均支出 {result['Average Expense']:,.2f}     "
+                    f"最高支出 {result['Highest Expense']:,.2f}     "
+                    f"最低支出 {result['Lowest Expense']:,.2f}"
+                )
+            )  
+            pie = (
+                analysis.piechart
+                if hasattr(analysis, "piechart")
+                else analysis.pie_chart
+            )
+            charts = [
+                pie,
+                analysis.bar_chart,
+                analysis.line_chart
+            ]
+            fig = charts[chart_box.current()](year, month)
+            canvas = FigureCanvasTkAgg(fig, master=plot)
+            canvas.get_tk_widget().pack(
+            fill="both",
+            expand=True
+        )
+
+            canvas.draw()
+            export_button.config(state="normal")
+
+        except (ValueError, OSError, KeyError, TypeError) as error:
+
+            details.config(text="無法載入資料")
+
+            messagebox.showerror(
+                "讀取失敗",
+                str(error)
+            )
+
+    def export_report():
+        year, month = period()
+        name = f"report_{year or 'all'}_{month or 'all'}.xlsx"
+        filename = filedialog.asksaveasfilename(
+            parent=root,
+            title="匯出報表",
+            initialfile=name,
+            defaultextension=".xlsx",
+            filetypes=[("Excel", "*.xlsx")]
+        )
+        if not filename:
+            return
+
+        try:
+            analysis.export_excel(filename, year, month)
+
+        except (OSError, ValueError, ImportError, KeyError, TypeError) as error:
+
+            messagebox.showerror(
+                "匯出失敗",
+                str(error)
+            )
+
+            return
+
+        messagebox.showinfo(
+            "匯出成功",
+            filename
+        )
+    export_button = ttk.Button(
+        controls,
+        text="匯出 Excel",
+        command=export_report,
+        state="disabled"
+)
+
+    export_button.pack(side="right")
+    ttk.Button(
+        controls,
+        text="重新整理",
+        command=refresh
+    ).pack(side="right", padx=8)
+
+    for box in (year_box, month_box, chart_box):
+        box.bind("<<ComboboxSelected>>", refresh)
+    page.bind("<Map>", refresh, add="+")
+build_reports(pages["Analytics&Reports"])
 
 
 
