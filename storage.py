@@ -14,6 +14,21 @@ def initializefile():
         df = pd.DataFrame(columns= COLUMNS)
         df.to_csv(file,index =False) #stores the columns into the file
 
+# 將舊編號轉換成 T001 格式
+def normalize_id(value):
+    value = str(value).strip()
+
+    if value.endswith(".0"):
+        value = value[:-2]
+
+    if value.startswith("T"):
+        return value
+
+    if value.isdigit():
+        return f"T{int(value):03d}"
+
+    return value
+
 def load_transactions():
     initializefile()
     try:
@@ -35,6 +50,13 @@ def load_transactions():
     
     return df
 
+'''def save_transactions(df):
+    try:
+        df.to_csv(file, index=False)
+        print("資料已儲存至：", file.resolve())
+    except PermissionError:
+        raise PermissionError("Failed to save file")'''
+
 
 def save_transactions(df):
     try: 
@@ -43,11 +65,29 @@ def save_transactions(df):
     except PermissionError:
         raise PermissionError("Failed to save file")
 
-def generate_id(df):
+'''def generate_id(df):
     if df.empty:
         return 1
     else:
-        return df["ID"].max()+1
+        return df["ID"].max()+1'''
+
+# 自動產生交易編號
+def generate_id(df):
+    if df.empty:
+        return "T001"
+
+    numbers = []
+
+    for transaction_id in df["ID"]:
+        transaction_id = normalize_id(transaction_id)
+
+        if transaction_id.startswith("T") and transaction_id[1:].isdigit():
+            numbers.append(int(transaction_id[1:]))
+
+    next_id = max(numbers, default=0) + 1
+
+    return f"T{next_id:03d}"
+
 
 def add_transactions(date, types, category, amount, description):
     df= load_transactions()

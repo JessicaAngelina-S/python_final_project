@@ -100,12 +100,12 @@ def calculate_spending(month, category = "Overall"):
     df =load_transactions()
     df["Date"] = pd.to_datetime(df["Date"])
     df =df[df["Date"].dt.strftime("%Y-%m") == month]
-    df- df[df["Type"]== "Expense"]
+    df= df[df["Type"]== "Expense"]
 
     if category!= "Overall": 
         df= df[df["Category"]== category]
 
-if __name__ == "__main__":
+'''if __name__ == "__main__":
     print(get_budget("2026-01"))
     print(get_budget("2026-12", "Food"))
-    print(get_budget("2026-12", "Chicken"))
+    print(get_budget("2026-12", "Chicken"))'''
